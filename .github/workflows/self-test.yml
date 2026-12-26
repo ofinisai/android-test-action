@@ -5,7 +5,7 @@ jobs:
   sample:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: ofnis
         uses: ./
         continue-on-error: true # the sample contains one test that fails on purpose
@@ -20,7 +20,7 @@ jobs:
         run: |
           grep -q 'failures="1"' ofnis-results/junit.xml
           grep -q 'tests="5"' ofnis-results/junit.xml
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ofnis-results
