@@ -13,8 +13,32 @@ inputs:
     description: App APK, a path in the workspace or an https:// link.
     required: false
   test:
-    description: Test APK built with assembleAndroidTest, a path or an https:// link.
+    description: Test APK built with assembleAndroidTest, a path or an https:// link (instrumentation only).
     required: false
+  type:
+    description: instrumentation (default), game-loop or robo.
+    required: false
+    default: instrumentation
+  device-versions:
+    description: 'Android API levels to run on, comma-separated (e.g. "30,34"); one run per version. Empty: any.'
+    required: false
+    default: ''
+  use-orchestrator:
+    description: Run each test in its own instrumentation with Android Test Orchestrator ("true"/"false").
+    required: false
+    default: 'false'
+  smart-shards:
+    description: Split across this many devices, balanced by earlier test times (instead of shards).
+    required: false
+    default: '0'
+  scenario-numbers:
+    description: 'Game-loop scenarios to run, e.g. "1,2" (default 1).'
+    required: false
+    default: ''
+  robo-directives:
+    description: 'Robo crawl inputs, e.g. "text:com.example:id/user=alice,click:com.example:id/login=".'
+    required: false
+    default: ''
   test-targets:
     description: 'Test Lab-style targets, e.g. "class com.example.LoginTest,package com.example.smoke".'
     required: false
@@ -77,12 +101,26 @@ runs:
         IN_ENV: ${{ inputs.environment-variables }}
         IN_FLANK: ${{ inputs.flank-config }}
         IN_RESULTS: ${{ inputs.results-dir }}
+        IN_TYPE: ${{ inputs.type }}
+        IN_VERSIONS: ${{ inputs.device-versions }}
+        IN_ORCH: ${{ inputs.use-orchestrator }}
+        IN_SMART: ${{ inputs.smart-shards }}
+        IN_SCENARIOS: ${{ inputs.scenario-numbers }}
+        IN_DIRECTIVES: ${{ inputs.robo-directives }}
       run: |
         if [ -n "$IN_FLANK" ]; then
           exec ofnis flank android run -c "$IN_FLANK"
         fi
-        args=(--type instrumentation --app "$IN_APP" --test "$IN_TEST" --num-uniform-shards "$IN_SHARDS"
-              --num-flaky-test-attempts "$IN_FLAKY" --timeout "$IN_TIMEOUT" --results-dir "$IN_RESULTS")
+        args=(--type "$IN_TYPE" --app "$IN_APP" --timeout "$IN_TIMEOUT" --results-dir "$IN_RESULTS")
+        if [ "$IN_TYPE" = instrumentation ]; then
+          args+=(--test "$IN_TEST" --num-uniform-shards "$IN_SHARDS" --num-flaky-test-attempts "$IN_FLAKY")
+          [ "$IN_SMART" != 0 ] && [ -n "$IN_SMART" ] && args+=(--smart-shards "$IN_SMART")
+          [ "$IN_ORCH" = true ] && args+=(--use-orchestrator)
+        fi
+        IFS=',' read -ra levels <<< "$IN_VERSIONS"
+        for v in "${levels[@]}"; do [ -n "$v" ] && args+=(--device "version=$v"); done
+        [ -n "$IN_SCENARIOS" ] && args+=(--scenario-numbers "$IN_SCENARIOS")
+        [ -n "$IN_DIRECTIVES" ] && args+=(--robo-directives "$IN_DIRECTIVES")
         [ -n "$IN_TARGETS" ] && args+=(--test-targets "$IN_TARGETS")
         [ -n "$IN_ENV" ] && args+=(--environment-variables "$IN_ENV")
         exec ofnis test android run "${args[@]}"

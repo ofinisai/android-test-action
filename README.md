@@ -18,6 +18,8 @@ Runs Android instrumentation (Espresso / UI Automator) tests on [Ofnis](https://
     path: ofnis-results
 ```
 
+Other options: `type: game-loop` (with `scenario-numbers`) or `type: robo` (with `robo-directives`), `device-versions: "30,34"` for an Android 11 + 14 matrix, `use-orchestrator: true`, and `smart-shards: 4` to balance shards by earlier test times.
+
 The step fails when tests fail (exit code 10, as with `gcloud firebase test android run`). Local APK paths are uploaded to Ofnis and deleted after 24 hours.
 
 Without the Action, two lines do the same:
