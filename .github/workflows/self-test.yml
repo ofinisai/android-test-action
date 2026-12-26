@@ -1,0 +1,27 @@
+# Manual check that the action works end to end, using the public Ofnis sample APKs.
+name: Self-test
+on: workflow_dispatch
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: ofnis
+        uses: ./
+        continue-on-error: true # the sample contains one test that fails on purpose
+        with:
+          api-key: ${{ secrets.OFNIS_API_KEY }}
+          app: https://ofnis.com/samples/ofnis-sample-app.apk
+          test: https://ofnis.com/samples/ofnis-sample-tests.apk
+          shards: 2
+          flaky-test-attempts: 2
+          timeout: 10m
+      - name: Expect exactly one failing test
+        run: |
+          grep -q 'failures="1"' ofnis-results/junit.xml
+          grep -q 'tests="5"' ofnis-results/junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ofnis-results
+          path: ofnis-results

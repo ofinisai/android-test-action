@@ -1,0 +1,88 @@
+name: Ofnis Android tests
+description: Run Android instrumentation (Espresso) tests on Ofnis devices, with Firebase Test Lab-style sharding and flaky-test retries.
+author: Ofinis Limited
+branding:
+  icon: smartphone
+  color: green
+
+inputs:
+  api-key:
+    description: Ofnis API key (store it as a repository secret).
+    required: true
+  app:
+    description: App APK, a path in the workspace or an https:// link.
+    required: false
+  test:
+    description: Test APK built with assembleAndroidTest, a path or an https:// link.
+    required: false
+  test-targets:
+    description: 'Test Lab-style targets, e.g. "class com.example.LoginTest,package com.example.smoke".'
+    required: false
+    default: ''
+  shards:
+    description: Number of devices to split the suite across (--num-uniform-shards).
+    required: false
+    default: '1'
+  flaky-test-attempts:
+    description: Re-run failed tests up to this many more times on fresh devices (--num-flaky-test-attempts).
+    required: false
+    default: '0'
+  timeout:
+    description: Time limit per shard, e.g. 30m (max 110m).
+    required: false
+    default: 15m
+  environment-variables:
+    description: 'Passed to the test runner, e.g. "clearPackageData=true,size=small".'
+    required: false
+    default: ''
+  flank-config:
+    description: Path to a Flank YAML file. When set, app/test and the options above are read from it.
+    required: false
+    default: ''
+  results-dir:
+    description: Where junit.xml, results.json and logcat files are written.
+    required: false
+    default: ofnis-results
+  version:
+    description: ofnis CLI version to install.
+    required: false
+    default: latest
+
+outputs:
+  results-dir:
+    description: Directory holding junit.xml and logs.
+    value: ${{ inputs.results-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the ofnis CLI
+      shell: bash
+      env:
+        OFNIS_VERSION: ${{ inputs.version }}
+        OFNIS_INSTALL_DIR: ${{ runner.temp }}/ofnis-bin
+      run: |
+        curl -fsSL https://ofnis.com/install.sh | sh
+        echo "$OFNIS_INSTALL_DIR" >> "$GITHUB_PATH"
+    - name: Run tests on Ofnis
+      shell: bash
+      env:
+        OFNIS_API_KEY: ${{ inputs.api-key }}
+        IN_APP: ${{ inputs.app }}
+        IN_TEST: ${{ inputs.test }}
+        IN_TARGETS: ${{ inputs.test-targets }}
+        IN_SHARDS: ${{ inputs.shards }}
+        IN_FLAKY: ${{ inputs.flaky-test-attempts }}
+        IN_TIMEOUT: ${{ inputs.timeout }}
+        IN_ENV: ${{ inputs.environment-variables }}
+        IN_FLANK: ${{ inputs.flank-config }}
+        IN_RESULTS: ${{ inputs.results-dir }}
+      run: |
+        if [ -n "$IN_FLANK" ]; then
+          exec ofnis flank android run -c "$IN_FLANK"
+        fi
+        args=(--type instrumentation --app "$IN_APP" --test "$IN_TEST" --num-uniform-shards "$IN_SHARDS"
+              --num-flaky-test-attempts "$IN_FLAKY" --timeout "$IN_TIMEOUT" --results-dir "$IN_RESULTS")
+        [ -n "$IN_TARGETS" ] && args+=(--test-targets "$IN_TARGETS")
+        [ -n "$IN_ENV" ] && args+=(--environment-variables "$IN_ENV")
+        exec ofnis test android run "${args[@]}"
