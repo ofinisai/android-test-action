@@ -11,7 +11,7 @@ Runs Android instrumentation (Espresso / UI Automator) tests on [Ofnis](https://
     test: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     shards: 4
     flaky-test-attempts: 2
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v5
   if: always()
   with:
     name: ofnis-results
